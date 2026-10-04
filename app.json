@@ -1,35 +1,44 @@
 {
   "expo": {
-    "name": "gym-app",
-    "slug": "snack-9e7a5e6d-8208-4cbd-a569-26915a5a3ff1",
+    "name": "GymApp",
+    "slug": "gymapp",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
-    "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#ffffff"
-    },
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#000000",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "com.brunobudano.gymapp"
     },
     "android": {
+      "package": "com.brunobudano.gymapp",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#ffffff"
-      },
-      "edgeToEdgeEnabled": true,
-      "package": "com.brunobudano.snack9e7a5e6d82084cbda56926915a5a3ff1"
+        "backgroundColor": "#000000"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "plugins": [
+      "expo-status-bar",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#000000"
+        }
+      ]
+    ],
     "extra": {
       "eas": {
-        "projectId": "1cf49f33-41c2-45aa-95e2-4d2c47a79874"
+        "projectId": "fc7c4ba1-5231-44fa-a1fc-edf43f8a9103"
       }
-    }
+    },
+    "owner": "brunobudano"
   }
 }

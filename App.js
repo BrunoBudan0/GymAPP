@@ -2,12 +2,11 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { MaterialCommunityIcons, Feather } from '@expo/vector-icons';
+import { Feather } from '@expo/vector-icons';
+import { StatusBar } from 'expo-status-bar';
 
 
 // Importar suas telas
-import LoginScreen from './components/login';
-import CadastroScreen from './components/cadastro';
 import HomeScreen from './components/home';
 import TreinosScreen from './components/blocos/treino';
 import ExecucaoTreinoScreen from './components/blocos/execucaoTreino';
@@ -20,15 +19,6 @@ import PerfilScreen from './components/blocos/perfil';
 const Stack = createStackNavigator();
 const Tab = createBottomTabNavigator();
 
-// Stack de Autenticação (Login/Cadastro)
-function AuthStack() {
-  return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="Login" component={LoginScreen} />
-      <Stack.Screen name="Cadastro" component={CadastroScreen} />
-    </Stack.Navigator>
-  );
-}
 // Stack para Treinos (para poder navegar para execução)
 function TreinosStack() {
   return (
@@ -94,10 +84,8 @@ function MainTabs() {
 export default function App() {
   return (
     <NavigationContainer>
+      <StatusBar style="light" />
       <Stack.Navigator screenOptions={{ headerShown: false }}>
-        {/*Mudar depois para a auth para cima!!!*/} 
-        {/* Auth Stack - Login e Cadastro */}
-        {/* Main App - Após login */}
         <Stack.Screen name="Main" component={MainTabs} />
       </Stack.Navigator>
     </NavigationContainer>
