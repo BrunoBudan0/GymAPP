@@ -52,5 +52,10 @@
     "drizzle-kit": "^0.31.11",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3"
+  },
+  "overrides": {
+    "expo-quick-actions": {
+      "@expo/image-utils": "^0.11.5"
+    }
   }
 }
