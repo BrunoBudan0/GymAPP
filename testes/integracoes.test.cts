@@ -1,4 +1,4 @@
-const { app, prepararBanco, simulado } = require('./ambiente.cts');
+const { app, prepararBanco, simulado, novoId } = require('./ambiente.cts');
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -8,7 +8,9 @@ const h = app('src/features/hidratacao/repo.ts');
 const t = app('src/features/treinos/repo.ts');
 const s = app('src/features/treinos/sessoes.ts');
 const dados = app('src/integracoes/widgets/dados.ts');
-const { anelSvg } = app('src/integracoes/widgets/estilo.ts');
+const { anelSvg, barrasSvg } = app('src/integracoes/widgets/estilo.ts');
+const historicoLogica = app('src/features/historico/logica.ts');
+const { sessoes, seriesRealizadas } = app('src/db/schema.ts');
 const { tratarRespostaNotificacao } = app('src/integracoes/respostasNotificacao.ts');
 const datas = app('src/lib/datas.ts');
 
@@ -30,8 +32,9 @@ test('horários dos lembretes: só os futuros, por alguns dias', () => {
   );
 });
 
+let db: any;
 test('prepara banco', async () => {
-  await prepararBanco();
+  db = await prepararBanco();
 });
 
 test('lembretes: desligados não agendam; ligados agendam com botão e param ao bater a meta', async () => {
@@ -116,4 +119,76 @@ test('anel do widget em SVG', () => {
   assert.ok(Math.abs(preenchido / total - 0.5) < 0.01);
   const cheio = anelSvg(3, '#4DA8FF', '#1A222B', 96, 10).match(/stroke-dasharray="([\d.]+) ([\d.]+)"/)!;
   assert.equal(cheio[1], cheio[2], 'passou da meta: anel completo, sem estourar');
+});
+
+// ---------- Widget de métricas ----------
+
+test('último recorde: a série mais recente que superou a maior carga anterior', () => {
+  const serie = (exercicioId: string, cargaKg: number | null, concluidaEm: number) =>
+    ({ exercicioId, nome: exercicioId, cargaKg, repeticoes: 5, concluidaEm });
+  assert.equal(historicoLogica.encontrarUltimoRecorde([serie('supino', 60, 1)]), null, 'primeira vez não conta');
+  const r = historicoLogica.encontrarUltimoRecorde([
+    serie('supino', 60, 1), serie('agacho', 100, 2), serie('supino', 65, 3),
+    serie('agacho', 100, 4), serie('supino', 62.5, 5), serie('agacho', null, 6),
+  ]);
+  assert.deepEqual([r.nome, r.cargaKg, r.data], ['supino', 65, 3], 'empatar ou cair não é recorde');
+});
+
+test('texto do volume da semana', () => {
+  assert.equal(dados.textoVolume(0, 0), 'Nenhuma série com carga nesta semana');
+  assert.equal(dados.textoVolume(4520, 0), '4.520 kg na semana');
+  assert.equal(dados.textoVolume(5400, 5000), '5.400 kg na semana · +8% vs. semana passada');
+  assert.equal(dados.textoVolume(4500, 5000), '4.500 kg na semana · -10% vs. semana passada');
+});
+
+test('barras e anel em SVG', () => {
+  const svg = barrasSvg([0, 1000, 2500, 3000], 2500, 200, 44);
+  assert.equal((svg.match(/<rect /g) || []).length, 4);
+  assert.equal((svg.match(/fill="#4DA8FF"/g) || []).length, 2, 'dias na meta em azul cheio');
+  assert.ok(svg.includes('fill="#2D5C88"'), 'abaixo da meta em azul escuro');
+  assert.ok(anelSvg(0.5, '#4DA8FF', '#26303B', 96, 9, true).includes('fill-opacity="0.55"'), 'disco escuro atrás do anel');
+});
+
+test('dias da semana: segunda a domingo', () => {
+  const dias = datas.diasDaSemana(new Date(2026, 9, 4)); // domingo
+  assert.deepEqual(dias.map((d: any) => d.inicial), ['S', 'T', 'Q', 'Q', 'S', 'S', 'D']);
+  assert.equal(dias[0].dia, '2026-09-28');
+  assert.equal(dias[6].dia, '2026-10-04');
+});
+
+test('dados do widget de métricas', async () => {
+  const [treino] = await t.listarTreinos();
+  const [ex] = await t.listarExerciciosDaFicha(treino.id);
+  const inicioSemana = datas.inicioDaSemana().getTime();
+  const semana = 7 * 86_400_000;
+
+  // semana passada (no mesmo ponto da semana) e esta semana, com recorde nesta
+  const sessao = async (quando: number, cargas: number[]) => {
+    const id = novoId();
+    await db.insert(sessoes).values({ id, treinoId: treino.id, status: 'concluida', iniciadaEm: quando, finalizadaEm: quando + 1000 });
+    for (const [i, cargaKg] of cargas.entries()) {
+      await db.insert(seriesRealizadas).values({
+        id: novoId(), sessaoId: id, exercicioId: ex.exercicioId, treinoExercicioId: ex.id,
+        numeroSerie: i + 1, cargaKg, repeticoes: 10, concluidaEm: quando + i,
+      });
+    }
+  };
+  await s.encerrarSessao((await s.buscarSessaoAberta()).id); // fecha a que o teste anterior deixou aberta
+  await sessao(inicioSemana - semana + 1000, [50, 50]); // volume 1000
+  await sessao(inicioSemana + 1000, [55, 55]); // volume 1100, recorde 55
+
+  const m = await dados.lerDadosWidgetMetricas();
+  assert.deepEqual(m.volume, { atual: 1100, anterior: 1000 });
+  assert.equal(m.recorde.cargaKg, 55);
+  assert.equal(m.semana.total, 1);
+  assert.equal(m.semana.dias.length, 7);
+  assert.equal(m.semana.dias.filter((d: any) => d.estado === 'feito').length, 1);
+  // conta só os treinos a partir do dia 1º (no começo do mês, a semana pode começar no mês anterior)
+  const agora = new Date();
+  const inicioMes = new Date(agora.getFullYear(), agora.getMonth(), 1).getTime();
+  const esperado = [inicioSemana - semana + 1000, inicioSemana + 1000].filter((q) => q >= inicioMes).length;
+  assert.equal(m.treinosNoMes, esperado);
+  assert.equal(m.agua.ultimos7.length, 7);
+  assert.equal(m.agua.ultimos7[6].total, m.agua.hoje);
+  assert.equal(m.agua.meta, 2500);
 });

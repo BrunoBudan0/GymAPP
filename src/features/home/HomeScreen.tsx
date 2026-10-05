@@ -13,15 +13,7 @@ import {
   treinos,
 } from '../../db/schema';
 import { useConsulta } from '../../db/useConsulta';
-import {
-  INICIAIS_SEMANA,
-  dataPorExtenso,
-  deslocarDias,
-  diaLocal,
-  hora,
-  inicioDaSemana,
-  useDiaAtual,
-} from '../../lib/datas';
+import { dataPorExtenso, diasDaSemana, hora, useDiaAtual } from '../../lib/datas';
 import { formatarNumero, formatarVolume } from '../../lib/texto';
 import { cores, fontes, raios, tipografia } from '../../theme';
 import { listarRefeicoes } from '../alimentacao/repo';
@@ -206,17 +198,14 @@ export function HomeScreen() {
 }
 
 function DiasDaSemana({ diasTreinados, hoje }: { diasTreinados: string[]; hoje: string }) {
-  const segunda = inicioDaSemana();
   return (
     <View style={styles.dias}>
-      {Array.from({ length: 7 }, (_, i) => {
-        const data = deslocarDias(segunda, i);
-        const chave = diaLocal(data);
-        const treinou = diasTreinados.includes(chave);
-        const ehHoje = chave === hoje;
-        const futuro = chave > hoje;
+      {diasDaSemana().map(({ dia, inicial }) => {
+        const treinou = diasTreinados.includes(dia);
+        const ehHoje = dia === hoje;
+        const futuro = dia > hoje;
         return (
-          <View key={chave} style={styles.dia}>
+          <View key={dia} style={styles.dia}>
             <View
               style={[
                 styles.bolinha,
@@ -227,9 +216,7 @@ function DiasDaSemana({ diasTreinados, hoje }: { diasTreinados: string[]; hoje: 
                     : { backgroundColor: futuro ? cores.controle : cores.borda },
               ]}
             />
-            <Text style={[styles.inicial, ehHoje && styles.inicialHoje]}>
-              {INICIAIS_SEMANA[data.getDay()]}
-            </Text>
+            <Text style={[styles.inicial, ehHoje && styles.inicialHoje]}>{inicial}</Text>
           </View>
         );
       })}

@@ -5,19 +5,26 @@ import { lerConfiguracoes } from '../../features/configuracoes/repo';
 import { reagendarLembretesAgua } from '../../features/hidratacao/lembretes';
 import { registrarAgua } from '../../features/hidratacao/repo';
 import { temRecursosNativos } from '../../lib/plataforma';
-import { lerDadosWidgetAgua, lerDadosWidgetTreino } from './dados';
+import { lerDadosWidgetAgua, lerDadosWidgetMetricas, lerDadosWidgetTreino } from './dados';
 
 // Os componentes de widget importam a biblioteca nativa: só carregam no APK Android
 type BibliotecaWidget = typeof import('react-native-android-widget');
 const biblioteca = (): BibliotecaWidget => require('react-native-android-widget');
 
-export const NOMES_WIDGETS = ['Agua', 'Treino'] as const;
-type NomeWidget = (typeof NOMES_WIDGETS)[number];
+export const NOMES_WIDGETS = ['Agua', 'Treino', 'Metricas'] as const;
+export type NomeWidget = (typeof NOMES_WIDGETS)[number];
 
-async function montarWidget(nome: string) {
+/** Tamanho real do widget na tela (dp), para adaptar o layout. */
+type Tamanho = { width: number; height: number };
+
+async function montarWidget(nome: string, { width, height }: Tamanho) {
   if (nome === 'Agua') {
     const { WidgetAgua } = require('./WidgetAgua') as typeof import('./WidgetAgua');
-    return createElement(WidgetAgua, await lerDadosWidgetAgua());
+    return createElement(WidgetAgua, { ...(await lerDadosWidgetAgua()), largura: width, altura: height });
+  }
+  if (nome === 'Metricas') {
+    const { WidgetMetricas } = require('./WidgetMetricas') as typeof import('./WidgetMetricas');
+    return createElement(WidgetMetricas, { ...(await lerDadosWidgetMetricas()), largura: width });
   }
   const { WidgetTreino } = require('./WidgetTreino') as typeof import('./WidgetTreino');
   return createElement(WidgetTreino, await lerDadosWidgetTreino());
@@ -37,9 +44,9 @@ export async function tratarEventoWidget({
     const config = await lerConfiguracoes();
     await registrarAgua(clickAction === 'AGUA_COPO' ? config.copoMl : config.garrafaMl);
     await reagendarLembretesAgua();
-    // O outro widget (treino) não muda; o de água é redesenhado logo abaixo
+    await atualizarWidgets(['Metricas']); // o de água é redesenhado logo abaixo
   }
-  renderWidget(await montarWidget(widgetInfo.widgetName));
+  renderWidget(await montarWidget(widgetInfo.widgetName, widgetInfo));
 }
 
 /** Redesenha os widgets que estiverem na tela inicial (chamado quando os dados mudam). */
@@ -47,8 +54,8 @@ export async function atualizarWidgets(nomes: readonly NomeWidget[] = NOMES_WIDG
   if (!temRecursosNativos) return;
   const { requestWidgetUpdate } = biblioteca();
   for (const nome of nomes) {
-    await requestWidgetUpdate({ widgetName: nome, renderWidget: () => montarWidget(nome) }).catch((erro: unknown) =>
-      console.warn('[widget]', nome, erro),
+    await requestWidgetUpdate({ widgetName: nome, renderWidget: (info) => montarWidget(nome, info) }).catch(
+      (erro: unknown) => console.warn('[widget]', nome, erro),
     );
   }
 }

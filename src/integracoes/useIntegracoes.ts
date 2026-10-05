@@ -15,7 +15,7 @@ import {
 import { reagendarLembretesAgua } from '../features/hidratacao/lembretes';
 import { atualizarAtalhos, ouvirAtalhos } from './atalhos';
 import { tratarRespostaNotificacao } from './respostasNotificacao';
-import { atualizarWidgets } from './widgets';
+import { atualizarWidgets, type NomeWidget } from './widgets';
 
 const TABELAS_AGUA = new Set<string>([getTableName(hidratacaoRegistros), getTableName(configuracoes)]);
 const TABELAS_TREINO = new Set<string>(
@@ -42,7 +42,10 @@ export function useIntegracoes(ativo: boolean) {
         const treino = pendenteTreino;
         pendenteAgua = pendenteTreino = false;
         if (agua) await reagendarLembretesAgua();
-        await atualizarWidgets([...(agua ? (['Agua'] as const) : []), ...(treino ? (['Treino'] as const) : [])]);
+        const widgets: NomeWidget[] = ['Metricas']; // mostra água e treino
+        if (agua) widgets.push('Agua');
+        if (treino) widgets.push('Treino');
+        await atualizarWidgets(widgets);
         if (treino || agua) await atualizarAtalhos();
       }, 800);
     };

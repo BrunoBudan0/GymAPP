@@ -5,7 +5,7 @@ import { Botao, BotaoIcone } from '../../components/Botao';
 import { Campo } from '../../components/Folha';
 import { Pilulas } from '../../components/Pilulas';
 import { Tela } from '../../components/Tela';
-import { fixarWidget } from '../../integracoes/widgets';
+import { fixarWidget, type NomeWidget } from '../../integracoes/widgets';
 import { garantirPermissao } from '../../lib/notificacoes';
 import { temRecursosNativos } from '../../lib/plataforma';
 import { formatarNumero } from '../../lib/texto';
@@ -37,7 +37,7 @@ export function PerfilScreen() {
     await salvarConfiguracoes({ lembreteAguaAtivo: ligar });
   }
 
-  async function fixar(nome: 'Agua' | 'Treino') {
+  async function fixar(nome: NomeWidget) {
     const pediu = await fixarWidget(nome).catch(() => false);
     if (!pediu) {
       Alert.alert(
@@ -167,11 +167,12 @@ export function PerfilScreen() {
         {temRecursosNativos ? (
           <>
             <Text style={tipografia.secundario}>
-              Coloque na tela inicial: água com registro rápido e o próximo treino. Segurar o ícone do
-              app também mostra atalhos.
+              Coloque na tela inicial: água (2×2) com registro rápido, próximo treino (4×2) e métricas
+              (4×4). Segurar o ícone do app também mostra atalhos.
             </Text>
             <Botao titulo="Widget de água" icone="droplet" variante="secundario" onPress={() => fixar('Agua')} />
             <Botao titulo="Widget de treino" icone="activity" variante="secundario" onPress={() => fixar('Treino')} />
+            <Botao titulo="Widget de métricas" icone="bar-chart-2" variante="secundario" onPress={() => fixar('Metricas')} />
           </>
         ) : (
           <Text style={tipografia.secundario}>

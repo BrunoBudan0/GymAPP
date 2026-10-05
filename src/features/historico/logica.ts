@@ -75,6 +75,28 @@ export function agruparEvolucao(series: SerieComData[]) {
   return { sessoes, recordes };
 }
 
+export type RecordeRecente = { nome: string; cargaKg: number; repeticoes: number; data: number };
+
+/**
+ * O recorde mais recente: a última série que superou a maior carga anterior do mesmo exercício.
+ * A primeira vez num exercício não conta (não há com o que comparar).
+ */
+export function encontrarUltimoRecorde(
+  series: { exercicioId: string; nome: string; cargaKg: number | null; repeticoes: number; concluidaEm: number }[],
+): RecordeRecente | null {
+  const maior = new Map<string, number>();
+  let ultimo: RecordeRecente | null = null;
+  for (const s of [...series].sort((a, b) => a.concluidaEm - b.concluidaEm)) {
+    if (s.cargaKg == null) continue;
+    const anterior = maior.get(s.exercicioId);
+    if (anterior !== undefined && s.cargaKg > anterior) {
+      ultimo = { nome: s.nome, cargaKg: s.cargaKg, repeticoes: s.repeticoes, data: s.concluidaEm };
+    }
+    if (anterior === undefined || s.cargaKg > anterior) maior.set(s.exercicioId, s.cargaKg);
+  }
+  return ultimo;
+}
+
 /** Agrupa itens por mês ("OUTUBRO 2026"), mantendo a ordem recebida. */
 export function agruparPorMes<T>(itens: T[], data: (item: T) => number) {
   const MESES = [

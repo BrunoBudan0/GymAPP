@@ -67,6 +67,15 @@ export function duracao(segundos: number) {
   return h > 0 ? `${h}:${doisDigitos(m)}:${resto}` : `${m}:${resto}`;
 }
 
+/** Segunda a domingo da semana da data: [{ dia: 'AAAA-MM-DD', inicial: 'S' }, …] */
+export function diasDaSemana(referencia: Date | number = new Date()) {
+  const segunda = inicioDaSemana(referencia);
+  return Array.from({ length: 7 }, (_, i) => {
+    const data = deslocarDias(segunda, i);
+    return { dia: diaLocal(data), inicial: INICIAIS_SEMANA[data.getDay()] };
+  });
+}
+
 /** "hoje", "ontem", "há 3 dias" (por dia do calendário, não por 24 h). */
 export function quandoRelativo(ms: number, referencia: Date = new Date()) {
   const meiaNoite = (d: Date | number) => {

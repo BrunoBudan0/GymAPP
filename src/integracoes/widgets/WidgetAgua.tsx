@@ -1,13 +1,22 @@
 import { FlexWidget, OverlapWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
 
 import { formatarNumero, formatarVolume } from '../../lib/texto';
-import { cores } from '../../theme';
 import type { DadosWidgetAgua } from './dados';
-import { FONTES_WIDGET, anelSvg } from './estilo';
+import { CAIXA_AGUA, COR, FONTES_WIDGET, anelSvg } from './estilo';
 
-const TAMANHO_ANEL = 96;
+const ALTURA_BOTAO = 34;
+const MARGEM = 6;
 
-export function WidgetAgua({ totalMl, metaMl, copoMl, garrafaMl }: DadosWidgetAgua) {
+type Props = DadosWidgetAgua & { largura: number; altura: number };
+
+/** 2x2: anel em cima, botões embaixo. Se faltar largura, fica só o da garrafa. */
+export function WidgetAgua({ totalMl, metaMl, copoMl, garrafaMl, largura, altura }: Props) {
+  const anel = Math.round(
+    Math.min(Math.max(Math.min(largura - MARGEM * 2, altura - MARGEM * 3 - ALTURA_BOTAO), 56), 140),
+  );
+  const doisBotoes = largura >= 136;
+  const espessura = Math.max(7, Math.round(anel * 0.09));
+
   return (
     <FlexWidget
       clickAction="OPEN_URI"
@@ -16,60 +25,57 @@ export function WidgetAgua({ totalMl, metaMl, copoMl, garrafaMl }: DadosWidgetAg
       style={{
         height: 'match_parent',
         width: 'match_parent',
-        backgroundColor: '#161618',
-        borderRadius: 24,
-        padding: 14,
-        flexDirection: 'row',
+        padding: MARGEM,
+        flexDirection: 'column',
         alignItems: 'center',
-        flexGap: 14,
+        justifyContent: 'center',
+        flexGap: MARGEM,
       }}
     >
-      <OverlapWidget style={{ width: TAMANHO_ANEL, height: TAMANHO_ANEL }}>
+      <OverlapWidget style={{ width: anel, height: anel }}>
         <SvgWidget
-          svg={anelSvg(totalMl / metaMl, cores.agua, cores.aguaTrilho, TAMANHO_ANEL, 10)}
-          style={{ width: TAMANHO_ANEL, height: TAMANHO_ANEL }}
+          svg={anelSvg(totalMl / metaMl, COR.agua, '#26303B', anel, espessura, true)}
+          style={{ width: anel, height: anel }}
         />
         <FlexWidget
-          style={{ width: TAMANHO_ANEL, height: TAMANHO_ANEL, flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
+          style={{ width: anel, height: anel, flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}
         >
           <TextWidget
             text={`${formatarNumero(totalMl / 1000, 2)} L`}
-            style={{ fontSize: 22, fontFamily: FONTES_WIDGET.numero, color: '#F5F5F2' }}
+            style={{ fontSize: Math.round(anel * 0.22), fontFamily: FONTES_WIDGET.numero, color: COR.texto }}
           />
-          <TextWidget
-            text={`de ${formatarVolume(metaMl)}`}
-            style={{ fontSize: 11, fontFamily: FONTES_WIDGET.texto, color: '#A1A1A6' }}
-          />
+          {anel >= 76 ? (
+            <TextWidget
+              text={`de ${formatarVolume(metaMl)}`}
+              style={{ fontSize: Math.max(10, Math.round(anel * 0.1)), fontFamily: FONTES_WIDGET.texto, color: COR.secundario }}
+            />
+          ) : null}
         </FlexWidget>
       </OverlapWidget>
 
-      <FlexWidget style={{ flex: 1, height: 'match_parent', flexDirection: 'column', justifyContent: 'center', flexGap: 8 }}>
-        <TextWidget
-          text="ÁGUA"
-          style={{ fontSize: 11, letterSpacing: 0.12, fontFamily: FONTES_WIDGET.forte, color: '#4DA8FF' }}
-        />
-        <BotaoWidget acao="AGUA_COPO" texto={`+ ${formatarVolume(copoMl)}`} rotulo="Registrar copo" />
-        <BotaoWidget acao="AGUA_GARRAFA" texto={`+ ${formatarVolume(garrafaMl)}`} rotulo="Registrar garrafa" />
+      <FlexWidget style={{ width: 'match_parent', flexDirection: 'row', flexGap: MARGEM }}>
+        {doisBotoes ? <BotaoAgua acao="AGUA_COPO" ml={copoMl} rotulo="Registrar copo" /> : null}
+        <BotaoAgua acao="AGUA_GARRAFA" ml={garrafaMl} rotulo="Registrar garrafa" />
       </FlexWidget>
     </FlexWidget>
   );
 }
 
-function BotaoWidget({ acao, texto, rotulo }: { acao: string; texto: string; rotulo: string }) {
+function BotaoAgua({ acao, ml, rotulo }: { acao: string; ml: number; rotulo: string }) {
   return (
     <FlexWidget
       clickAction={acao}
       accessibilityLabel={rotulo}
       style={{
-        width: 'match_parent',
-        height: 38,
+        flex: 1,
+        height: ALTURA_BOTAO,
         borderRadius: 12,
-        backgroundColor: '#1E2A36',
+        backgroundColor: CAIXA_AGUA,
         alignItems: 'center',
         justifyContent: 'center',
       }}
     >
-      <TextWidget text={texto} style={{ fontSize: 15, fontFamily: FONTES_WIDGET.forte, color: '#8CC6FF' }} />
+      <TextWidget text={`+${formatarVolume(ml)}`} style={{ fontSize: 13, fontFamily: FONTES_WIDGET.forte, color: COR.aguaTexto }} />
     </FlexWidget>
   );
 }

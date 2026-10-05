@@ -1,8 +1,8 @@
-import { and, asc, count, countDistinct, desc, eq, isNull, max, sql } from 'drizzle-orm';
+import { and, asc, count, countDistinct, desc, eq, gte, isNull, lt, max, sql } from 'drizzle-orm';
 
 import { db } from '../../db/client';
 import { exercicios, seriesRealizadas, sessoes, treinos } from '../../db/schema';
-import { agruparEvolucao } from './logica';
+import { agruparEvolucao, encontrarUltimoRecorde } from './logica';
 
 const serieValida = and(
   eq(seriesRealizadas.sessaoId, sessoes.id),
@@ -147,6 +147,51 @@ export async function buscarEvolucaoExercicio(exercicioId: string) {
       ),
     );
   return { exercicio: exercicio ?? null, ...agruparEvolucao(series) };
+}
+
+/** Volume (carga × repetições) das séries feitas no intervalo, em treinos não excluídos. */
+export async function buscarVolumeEntre(inicio: number, fim: number) {
+  const [{ volume }] = await db
+    .select({
+      volume: sql<number>`coalesce(sum(${seriesRealizadas.cargaKg} * ${seriesRealizadas.repeticoes}), 0)`.mapWith(Number),
+    })
+    .from(seriesRealizadas)
+    .innerJoin(sessoes, eq(sessoes.id, seriesRealizadas.sessaoId))
+    .where(
+      and(
+        isNull(seriesRealizadas.excluidoEm),
+        isNull(sessoes.excluidoEm),
+        gte(seriesRealizadas.concluidaEm, inicio),
+        lt(seriesRealizadas.concluidaEm, fim),
+      ),
+    );
+  return volume;
+}
+
+export async function contarTreinosDesde(inicio: number) {
+  const [{ total }] = await db
+    .select({ total: count(sessoes.id) })
+    .from(sessoes)
+    .where(and(eq(sessoes.status, 'concluida'), isNull(sessoes.excluidoEm), gte(sessoes.iniciadaEm, inicio)));
+  return total;
+}
+
+/** Recorde mais recente entre todos os exercícios (null se nenhum nos últimos `dias`). */
+export async function buscarUltimoRecorde(dias = 30) {
+  const series = await db
+    .select({
+      exercicioId: seriesRealizadas.exercicioId,
+      nome: exercicios.nome,
+      cargaKg: seriesRealizadas.cargaKg,
+      repeticoes: seriesRealizadas.repeticoes,
+      concluidaEm: seriesRealizadas.concluidaEm,
+    })
+    .from(seriesRealizadas)
+    .innerJoin(sessoes, eq(sessoes.id, seriesRealizadas.sessaoId))
+    .innerJoin(exercicios, eq(exercicios.id, seriesRealizadas.exercicioId))
+    .where(and(isNull(seriesRealizadas.excluidoEm), isNull(sessoes.excluidoEm)));
+  const recorde = encontrarUltimoRecorde(series);
+  return recorde && recorde.data >= Date.now() - dias * 86_400_000 ? recorde : null;
 }
 
 /** Maior carga já registrada no exercício (fora da sessão atual). Base para avisar recorde. */

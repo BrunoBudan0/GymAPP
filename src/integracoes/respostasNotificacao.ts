@@ -30,7 +30,7 @@ export async function tratarRespostaNotificacao(
     await registrarAgua(config.copoMl);
     await Notifications.dismissNotificationAsync(notification.request.identifier).catch(() => {});
     await reagendarLembretesAgua();
-    await atualizarWidgets(['Agua']);
+    await atualizarWidgets(['Agua', 'Metricas']);
     return;
   }
 
