@@ -103,7 +103,7 @@ export function HomeScreen() {
                 onPress={() =>
                   navigation.navigate('Abas', {
                     screen: 'Treino',
-                    params: { screen: 'FichaTreino', params: { treinoId: proximo.id } },
+                    params: { screen: 'FichaTreino', params: { treinoId: proximo.id }, initial: false },
                   })
                 }
               />
@@ -146,8 +146,15 @@ export function HomeScreen() {
           </Pressable>
         </Pressable>
 
-        {/* Semana */}
-        <View style={[styles.card, styles.metade]}>
+        {/* Semana (toque abre o histórico) */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Abrir histórico de treinos"
+          onPress={() =>
+            navigation.navigate('Abas', { screen: 'Treino', params: { screen: 'Historico', initial: false } })
+          }
+          style={[styles.card, styles.metade]}
+        >
           <Text style={tipografia.rotulo}>SEMANA</Text>
           <View style={styles.numeroLinha}>
             <Text style={styles.numeroGrande}>{semana?.total ?? 0}</Text>
@@ -162,7 +169,7 @@ export function HomeScreen() {
             </Text>
           </View>
           <DiasDaSemana diasTreinados={semana?.diasTreinados ?? []} hoje={dia} />
-        </View>
+        </Pressable>
       </View>
 
       {/* Alimentação */}

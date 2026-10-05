@@ -7,6 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AlimentacaoScreen } from '../features/alimentacao/AlimentacaoScreen';
 import { HidratacaoScreen } from '../features/hidratacao/HidratacaoScreen';
+import { DetalheExercicioScreen } from '../features/historico/DetalheExercicioScreen';
+import { DetalheSessaoScreen } from '../features/historico/DetalheSessaoScreen';
+import { HistoricoScreen } from '../features/historico/HistoricoScreen';
 import { HomeScreen } from '../features/home/HomeScreen';
 import { PerfilScreen } from '../features/perfil/PerfilScreen';
 import { ExecucaoTreinoScreen } from '../features/treinos/ExecucaoTreinoScreen';
@@ -37,6 +40,9 @@ function TreinoNavegacao() {
     >
       <PilhaTreino.Screen name="ListaTreinos" component={TreinosScreen} />
       <PilhaTreino.Screen name="FichaTreino" component={FichaTreinoScreen} />
+      <PilhaTreino.Screen name="Historico" component={HistoricoScreen} />
+      <PilhaTreino.Screen name="DetalheSessao" component={DetalheSessaoScreen} />
+      <PilhaTreino.Screen name="DetalheExercicio" component={DetalheExercicioScreen} />
     </PilhaTreino.Navigator>
   );
 }

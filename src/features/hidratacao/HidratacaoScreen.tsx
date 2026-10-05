@@ -4,10 +4,11 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Anel } from '../../components/Anel';
 import { Botao, BotaoIcone } from '../../components/Botao';
 import { Campo, Folha } from '../../components/Folha';
+import { Pilulas } from '../../components/Pilulas';
 import { Tela } from '../../components/Tela';
 import { hidratacaoRegistros } from '../../db/schema';
 import { useConsulta } from '../../db/useConsulta';
-import { INICIAIS_SEMANA, deslocarDias, diaLocal, hora, useDiaAtual } from '../../lib/datas';
+import { INICIAIS_SEMANA, dataCurta, deslocarDias, diaLocal, hora, useDiaAtual } from '../../lib/datas';
 import { formatarVolume, lerInteiro } from '../../lib/texto';
 import { cores, fontes, raios, tipografia } from '../../theme';
 import { salvarConfiguracoes, useConfiguracoes } from '../configuracoes/repo';
@@ -20,14 +21,20 @@ export function HidratacaoScreen() {
   const config = useConfiguracoes();
   const meta = Math.max(config.metaAguaMl, 1);
 
-  const ultimos7 = useMemo(
-    () => Array.from({ length: 7 }, (_, i) => deslocarDias(new Date(), i - 6)),
-    [dia],
+  const [periodo, setPeriodo] = useState<7 | 30>(7);
+  const ultimos = useMemo(
+    () => Array.from({ length: periodo }, (_, i) => deslocarDias(new Date(), i - (periodo - 1))),
+    [dia, periodo],
   );
-  const chaves = ultimos7.map((d) => diaLocal(d));
-  const totais = useConsulta(() => totaisAguaPorDia(chaves), [hidratacaoRegistros], [dia]);
+  const chaves = ultimos.map((d) => diaLocal(d));
+  const totais = useConsulta(() => totaisAguaPorDia(chaves), [hidratacaoRegistros], [dia, periodo]);
   const registros = useConsulta(() => listarRegistrosAgua(dia), [hidratacaoRegistros], [dia]);
   const hoje = totais?.[dia] ?? 0;
+
+  // Média e meta só dos dias já fechados (hoje ainda está em andamento)
+  const fechados = chaves.slice(0, -1).map((c) => totais?.[c] ?? 0);
+  const media = fechados.reduce((a, b) => a + b, 0) / Math.max(fechados.length, 1);
+  const diasNaMeta = fechados.filter((t) => t >= meta).length;
 
   const [configurando, setConfigurando] = useState(false);
   const [campos, setCampos] = useState({ meta: '', copo: '', garrafa: '' });
@@ -81,10 +88,21 @@ export function HidratacaoScreen() {
       </View>
 
       <View style={styles.card}>
-        <Text style={tipografia.rotulo}>ÚLTIMOS 7 DIAS</Text>
-        <View style={styles.grafico}>
+        <View style={styles.cabecalho}>
+          <Text style={tipografia.rotulo}>ÚLTIMOS {periodo} DIAS</Text>
+          <Pilulas<7 | 30>
+            opcoes={[
+              { valor: 7, rotulo: '7 d' },
+              { valor: 30, rotulo: '30 d' },
+            ]}
+            selecionado={periodo}
+            aoEscolher={setPeriodo}
+            cor={cores.agua}
+          />
+        </View>
+        <View style={[styles.grafico, { gap: periodo === 7 ? 10 : 3 }]}>
           <View style={styles.linhaMeta} />
-          {ultimos7.map((d, i) => {
+          {ultimos.map((d, i) => {
             const total = totais?.[chaves[i]] ?? 0;
             const proporcao = Math.min(total / meta, 1);
             return (
@@ -103,13 +121,24 @@ export function HidratacaoScreen() {
             );
           })}
         </View>
-        <View style={styles.iniciais}>
-          {ultimos7.map((d, i) => (
-            <Text key={chaves[i]} style={[styles.inicial, i === 6 && styles.inicialHoje]}>
-              {INICIAIS_SEMANA[d.getDay()]}
-            </Text>
-          ))}
-        </View>
+        {periodo === 7 ? (
+          <View style={styles.iniciais}>
+            {ultimos.map((d, i) => (
+              <Text key={chaves[i]} style={[styles.inicial, i === 6 && styles.inicialHoje]}>
+                {INICIAIS_SEMANA[d.getDay()]}
+              </Text>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.cabecalho}>
+            <Text style={styles.inicial}>{dataCurta(ultimos[0].getTime())}</Text>
+            <Text style={[styles.inicial, styles.inicialHoje]}>hoje</Text>
+          </View>
+        )}
+        <Text style={tipografia.secundario}>
+          Média de {formatarVolume(Math.round(media))} por dia · meta batida em {diasNaMeta} de{' '}
+          {fechados.length} dias
+        </Text>
       </View>
 
       <View>

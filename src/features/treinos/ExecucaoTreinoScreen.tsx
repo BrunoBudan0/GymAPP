@@ -17,6 +17,7 @@ import { formatarInteiro, formatarNumero, lerDecimal, lerInteiro } from '../../l
 import type { RaizParams } from '../../navegacao/tipos';
 import { cores, fontes, tipografia } from '../../theme';
 import { useConfiguracoes } from '../configuracoes/repo';
+import { buscarRecordeCarga } from '../historico/repo';
 import { FormSerie } from './FormSerie';
 import { posicaoDeRetomada, resumirSeries, sugerirSerie, volume } from './logica';
 import { buscarTreino, listarExerciciosDaFicha, type ExercicioDaFicha } from './repo';
@@ -34,6 +35,7 @@ import { encerrarSessao, iniciarOuRetomarSessao } from './sessoes';
 type Props = StackScreenProps<RaizParams, 'ExecucaoTreino'>;
 type Descanso = { fimEm: number; totalS: number };
 type Sessao = { id: string; iniciadaEm: number; retomada: boolean };
+type Recorde = { exercicioId: string; nome: string; cargaKg: number; repeticoes: number };
 
 export function ExecucaoTreinoScreen({ navigation, route }: Props) {
   useKeepAwake(); // a tela não apaga durante o treino
@@ -44,6 +46,10 @@ export function ExecucaoTreinoScreen({ navigation, route }: Props) {
   const [ficha, setFicha] = useState<ExercicioDaFicha[] | null>(null);
   const [sessao, setSessao] = useState<Sessao | null>(null);
   const [ultimas, setUltimas] = useState<Record<string, UltimaExecucao | null>>({});
+  // Maior carga histórica por exercício (null = nunca fez com carga: não conta recorde)
+  const [recordes, setRecordes] = useState<Record<string, number | null>>({});
+  const [novosRecordes, setNovosRecordes] = useState<Recorde[]>([]);
+  const [recordeRecente, setRecordeRecente] = useState<Recorde | null>(null);
   const [indice, setIndice] = useState(0);
   const [descanso, setDescanso] = useState<Descanso | null>(null);
   const [fim, setFim] = useState<{ em: number; status: 'concluida' | 'cancelada' } | null>(null);
@@ -75,10 +81,12 @@ export function ExecucaoTreinoScreen({ navigation, route }: Props) {
         return;
       }
       const s = await iniciarOuRetomarSessao(treinoId);
-      const historico = await Promise.all(
-        exerciciosDaFicha.map((e) => buscarUltimaExecucao(e.exercicioId, s.id)),
-      );
+      const [historico, maiores] = await Promise.all([
+        Promise.all(exerciciosDaFicha.map((e) => buscarUltimaExecucao(e.exercicioId, s.id))),
+        Promise.all(exerciciosDaFicha.map((e) => buscarRecordeCarga(e.exercicioId, s.id))),
+      ]);
       setUltimas(Object.fromEntries(exerciciosDaFicha.map((e, i) => [e.exercicioId, historico[i]])));
+      setRecordes(Object.fromEntries(exerciciosDaFicha.map((e, i) => [e.exercicioId, maiores[i]])));
       if (s.retomada) {
         setIndice(posicaoDeRetomada(exerciciosDaFicha, await listarSeriesDaSessao(s.id)));
       }
@@ -193,14 +201,27 @@ export function ExecucaoTreinoScreen({ navigation, route }: Props) {
     }
     salvando.current = true;
     try {
+      const cargaFinal = cargaKg && cargaKg > 0 ? cargaKg : null;
       await registrarSerie({
         sessaoId: sessao!.id,
         exercicioId: atual.exercicioId,
         treinoExercicioId: atual.id,
         numeroSerie,
-        cargaKg: cargaKg && cargaKg > 0 ? cargaKg : null,
+        cargaKg: cargaFinal,
         repeticoes,
       });
+
+      // Recorde: carga maior que qualquer outra já registrada neste exercício
+      const maior = recordes[atual.exercicioId];
+      if (cargaFinal !== null && maior != null && cargaFinal > maior) {
+        const recorde = { exercicioId: atual.exercicioId, nome: atual.nome, cargaKg: cargaFinal, repeticoes };
+        setRecordes({ ...recordes, [atual.exercicioId]: cargaFinal });
+        setNovosRecordes((lista) => [...lista.filter((r) => r.exercicioId !== atual.exercicioId), recorde]);
+        setRecordeRecente(recorde);
+      } else {
+        setRecordeRecente(null);
+      }
+
       if (numeroSerie < atual.seriesAlvo) {
         comecarDescanso(atual.descansoSeriesS, `${atual.nome} · série ${numeroSerie + 1}/${atual.seriesAlvo}`);
       } else if (!ultimoExercicio) {
@@ -291,6 +312,14 @@ export function ExecucaoTreinoScreen({ navigation, route }: Props) {
               <Estatistica rotulo="SÉRIES" valor={String(series.length)} />
               <Estatistica rotulo="VOLUME" valor={`${formatarInteiro(volume(series))} kg`} />
             </View>
+            {novosRecordes.map((r) => (
+              <View key={r.exercicioId} style={styles.recorde}>
+                <Feather name="award" size={24} color={cores.preto} />
+                <Text style={[tipografia.corpoForte, styles.textoRecorde, styles.flex]}>
+                  Recorde em {r.nome}: {formatarNumero(r.cargaKg, 2)} kg × {r.repeticoes}
+                </Text>
+              </View>
+            ))}
             {porExercicio.map((e) => (
               <View key={e.nome} style={styles.linhaResumo}>
                 <Text style={[tipografia.corpoForte, styles.flex]}>{e.nome}</Text>
@@ -309,6 +338,17 @@ export function ExecucaoTreinoScreen({ navigation, route }: Props) {
     return (
       <Tela preta semAbas rolavel={false}>
         {cabecalho}
+        {recordeRecente ? (
+          <View style={styles.recorde}>
+            <Feather name="award" size={28} color={cores.preto} />
+            <View style={styles.flex}>
+              <Text style={[tipografia.rotulo, styles.textoRecorde]}>NOVO RECORDE</Text>
+              <Text style={[tipografia.corpoForte, styles.textoRecorde]}>
+                {recordeRecente.nome} · {formatarNumero(recordeRecente.cargaKg, 2)} kg × {recordeRecente.repeticoes}
+              </Text>
+            </View>
+          </View>
+        ) : null}
         <View style={[styles.flex, styles.centro, styles.blocoDescanso]}>
           <Text style={[tipografia.rotulo, styles.rotuloDescanso]}>DESCANSO</Text>
           <Anel tamanho={280} espessura={12} progresso={restante / descanso.totalS} cor={cores.treino} trilho={cores.superficie}>
@@ -466,6 +506,16 @@ const styles = StyleSheet.create({
   link: { fontFamily: fontes.textoForte, color: cores.treino },
   cardSeguinte: { backgroundColor: cores.superficieTreino, borderRadius: 20, padding: 18, gap: 6 },
   linhaSeguinte: { flexDirection: 'row', alignItems: 'baseline', gap: 12 },
+  recorde: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: cores.treino,
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+  },
+  textoRecorde: { color: cores.preto },
   blocoFim: { paddingVertical: 24 },
   tituloFim: { fontFamily: fontes.numero, fontSize: 40, color: cores.texto, textAlign: 'center' },
   estatistica: { flex: 1, backgroundColor: cores.superficieTreino, borderRadius: 18, padding: 14, gap: 4 },

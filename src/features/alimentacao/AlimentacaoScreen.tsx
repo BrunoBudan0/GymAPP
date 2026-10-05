@@ -2,13 +2,14 @@ import type { BottomTabScreenProps } from '@react-navigation/bottom-tabs';
 import { useEffect, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { Botao } from '../../components/Botao';
+import { Botao, BotaoIcone } from '../../components/Botao';
 import { Campo, Folha } from '../../components/Folha';
+import { Pilulas } from '../../components/Pilulas';
 import { Tela } from '../../components/Tela';
 import { Vazio } from '../../components/Vazio';
 import { refeicoes } from '../../db/schema';
 import { useConsulta } from '../../db/useConsulta';
-import { dataPorExtenso, hora, useDiaAtual } from '../../lib/datas';
+import { dataDoDia, dataPorExtenso, deslocarDias, diaLocal, hora, useDiaAtual } from '../../lib/datas';
 import type { AbasParams } from '../../navegacao/tipos';
 import { cores, fontes, raios, tipografia } from '../../theme';
 import { excluirRefeicao, listarRefeicoes, salvarRefeicao } from './repo';
@@ -19,7 +20,11 @@ type Refeicao = Awaited<ReturnType<typeof listarRefeicoes>>[number];
 const SUGESTOES = ['Café da manhã', 'Almoço', 'Lanche', 'Jantar', 'Ceia'];
 
 export function AlimentacaoScreen({ route }: Props) {
-  const dia = useDiaAtual();
+  const hoje = useDiaAtual();
+  // Quantos dias para trás está sendo visto (0 = hoje)
+  const [diasAtras, setDiasAtras] = useState(0);
+  const dataVista = deslocarDias(dataDoDia(hoje), -diasAtras);
+  const dia = diaLocal(dataVista);
   const lista = useConsulta(() => listarRefeicoes(dia), [refeicoes], [dia]);
 
   const [aberto, setAberto] = useState(false);
@@ -37,7 +42,9 @@ export function AlimentacaoScreen({ route }: Props) {
   // A Home pede "nova refeição" mandando um carimbo de tempo
   const pedidoNova = route.params?.novaRefeicao;
   useEffect(() => {
-    if (pedidoNova) abrir(null);
+    if (!pedidoNova) return;
+    setDiasAtras(0);
+    abrir(null);
   }, [pedidoNova]);
 
   async function salvar() {
@@ -45,9 +52,11 @@ export function AlimentacaoScreen({ route }: Props) {
       Alert.alert('Preencha os campos', 'Informe a refeição e o que você comeu.');
       return;
     }
-    await salvarRefeicao({ nome, itens }, alvo?.id);
+    await salvarRefeicao({ nome, itens }, alvo?.id, diasAtras > 0 ? dia : undefined);
     setAberto(false);
   }
+
+  const tituloDia = diasAtras === 0 ? 'Hoje' : diasAtras === 1 ? 'Ontem' : dataPorExtenso(dataVista);
 
   function confirmarExclusao() {
     if (!alvo) return;
@@ -75,16 +84,34 @@ export function AlimentacaoScreen({ route }: Props) {
         />
       }
     >
-      <View style={styles.cabecalho}>
-        <Text style={tipografia.tituloTela}>Alimentação</Text>
-        <Text style={tipografia.secundario}>{dataPorExtenso()}</Text>
+      <Text style={tipografia.tituloTela}>Alimentação</Text>
+      <View style={styles.navegaDia}>
+        <BotaoIcone
+          icone="chevron-left"
+          rotulo="Dia anterior"
+          onPress={() => setDiasAtras(diasAtras + 1)}
+        />
+        <View style={styles.centroDia}>
+          <Text style={tipografia.corpoForte}>{tituloDia}</Text>
+          {diasAtras <= 1 ? <Text style={tipografia.secundario}>{dataPorExtenso(dataVista)}</Text> : null}
+        </View>
+        <BotaoIcone
+          icone="chevron-right"
+          rotulo="Próximo dia"
+          cor={diasAtras === 0 ? cores.textoInativo : cores.texto}
+          onPress={() => setDiasAtras(Math.max(0, diasAtras - 1))}
+        />
       </View>
 
       {lista?.length === 0 ? (
         <Vazio
           icone="coffee"
-          titulo="Nada registrado hoje"
-          texto="Anote o que você comeu em cada refeição. Simples, sem contar calorias."
+          titulo={diasAtras === 0 ? 'Nada registrado hoje' : 'Nada registrado neste dia'}
+          texto={
+            diasAtras === 0
+              ? 'Anote o que você comeu em cada refeição. Simples, sem contar calorias.'
+              : 'Esqueceu de anotar? Dá para registrar aqui mesmo.'
+          }
         />
       ) : null}
 
@@ -109,22 +136,12 @@ export function AlimentacaoScreen({ route }: Props) {
         titulo={alvo ? 'Editar refeição' : 'Nova refeição'}
         aoFechar={() => setAberto(false)}
       >
-        <View style={styles.sugestoes}>
-          {SUGESTOES.map((s) => {
-            const ativa = nome === s;
-            return (
-              <Pressable
-                key={s}
-                accessibilityRole="button"
-                accessibilityState={{ selected: ativa }}
-                onPress={() => setNome(s)}
-                style={[styles.sugestao, ativa && styles.sugestaoAtiva]}
-              >
-                <Text style={[styles.textoSugestao, ativa && styles.textoSugestaoAtiva]}>{s}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <Pilulas
+          opcoes={SUGESTOES.map((s) => ({ valor: s, rotulo: s }))}
+          selecionado={nome}
+          aoEscolher={setNome}
+          cor={cores.alimentacao}
+        />
         <Campo rotulo="Refeição" placeholder="Ex.: Almoço" value={nome} onChangeText={setNome} />
         <Campo
           rotulo="O que você comeu"
@@ -145,7 +162,8 @@ export function AlimentacaoScreen({ route }: Props) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
-  cabecalho: { gap: 2, marginBottom: 4 },
+  navegaDia: { flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 4 },
+  centroDia: { flex: 1, alignItems: 'center' },
   card: {
     backgroundColor: cores.superficie,
     borderRadius: raios.card - 4,
@@ -154,15 +172,5 @@ const styles = StyleSheet.create({
     gap: 14,
   },
   hora: { width: 46, fontFamily: fontes.numeroMedio, fontSize: 20, color: cores.alimentacao },
-  sugestoes: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  sugestao: {
-    backgroundColor: cores.elevada,
-    borderRadius: raios.pilula,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  sugestaoAtiva: { backgroundColor: cores.alimentacao },
-  textoSugestao: { fontFamily: fontes.textoMedio, fontSize: 15, color: cores.texto },
-  textoSugestaoAtiva: { color: cores.preto },
   multilinha: { minHeight: 88, paddingVertical: 14, textAlignVertical: 'top' },
 });

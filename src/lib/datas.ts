@@ -30,6 +30,23 @@ export function inicioDaSemana(data: Date | number = new Date()) {
   return deslocarDias(d, -desdeSegunda);
 }
 
+/** 'AAAA-MM-DD' -> Date local nesse dia, com o horário de `horario` (padrão: agora). */
+export function dataDoDia(dia: string, horario: Date = new Date()) {
+  const [ano, mes, d] = dia.split('-').map(Number);
+  return new Date(ano, mes - 1, d, horario.getHours(), horario.getMinutes(), horario.getSeconds());
+}
+
+/** "04/10" */
+export function dataCurta(ms: number) {
+  const d = new Date(ms);
+  return `${doisDigitos(d.getDate())}/${doisDigitos(d.getMonth() + 1)}`;
+}
+
+/** "SÁB" */
+export function diaDaSemanaCurto(ms: number) {
+  return DIAS_SEMANA[new Date(ms).getDay()].slice(0, 3).toUpperCase();
+}
+
 /** "Sábado, 4 de outubro" */
 export function dataPorExtenso(data: Date = new Date()) {
   return `${DIAS_SEMANA[data.getDay()]}, ${data.getDate()} de ${MESES[data.getMonth()]}`;

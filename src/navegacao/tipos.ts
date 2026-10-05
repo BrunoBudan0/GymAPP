@@ -3,6 +3,9 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 export type TreinoParams = {
   ListaTreinos: undefined;
   FichaTreino: { treinoId: string };
+  Historico: { aba?: 'treinos' | 'exercicios' } | undefined;
+  DetalheSessao: { sessaoId: string };
+  DetalheExercicio: { exercicioId: string };
 };
 
 export type AbasParams = {

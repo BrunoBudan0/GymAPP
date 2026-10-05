@@ -51,15 +51,23 @@ export function TreinosScreen({ navigation }: Props) {
     >
       <View style={styles.cabecalho}>
         <Text style={tipografia.tituloTela}>Treinos</Text>
-        {lista && lista.length > 1 ? (
+        <View style={styles.setas}>
           <BotaoIcone
-            icone={organizando ? 'check' : 'list'}
-            rotulo={organizando ? 'Concluir organização' : 'Organizar ordem dos treinos'}
-            fundo={organizando ? cores.treino : cores.superficieTreino}
-            cor={organizando ? cores.preto : cores.texto}
-            onPress={() => setOrganizando(!organizando)}
+            icone="clock"
+            rotulo="Histórico e evolução"
+            fundo={cores.superficieTreino}
+            onPress={() => navigation.navigate('Historico')}
           />
-        ) : null}
+          {lista && lista.length > 1 ? (
+            <BotaoIcone
+              icone={organizando ? 'check' : 'list'}
+              rotulo={organizando ? 'Concluir organização' : 'Organizar ordem dos treinos'}
+              fundo={organizando ? cores.treino : cores.superficieTreino}
+              cor={organizando ? cores.preto : cores.texto}
+              onPress={() => setOrganizando(!organizando)}
+            />
+          ) : null}
+        </View>
       </View>
       {organizando ? (
         <Text style={tipografia.secundario}>
