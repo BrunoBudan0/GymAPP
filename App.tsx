@@ -20,6 +20,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { db } from './src/db/client';
 import migrations from './src/db/migrations/migrations';
+import { fecharSessoesAbandonadas } from './src/features/treinos/sessoes';
+import { configurarNotificacoes } from './src/lib/notificacoes';
 import { Navegacao } from './src/navegacao/Navegacao';
 import { cores } from './src/theme';
 
@@ -53,6 +55,13 @@ export default function App() {
   useEffect(() => {
     if (pronto || erroBanco) SplashScreen.hideAsync();
   }, [pronto, erroBanco]);
+
+  useEffect(() => {
+    if (!bancoPronto) return;
+    configurarNotificacoes();
+    // Treinos pausados há mais de 12 h são encerrados (o que foi feito conta)
+    fecharSessoesAbandonadas({ apenasAntigas: true }).catch((e) => console.warn(e));
+  }, [bancoPronto]);
 
   if (erroBanco) {
     return (

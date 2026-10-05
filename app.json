@@ -34,7 +34,14 @@
         }
       ],
       "expo-sqlite",
-      "expo-sharing"
+      "expo-sharing",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notificacao.png",
+          "color": "#C6F432"
+        }
+      ]
     ],
     "extra": {
       "eas": {

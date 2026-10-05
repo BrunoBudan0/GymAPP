@@ -3,10 +3,14 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Botao, BotaoIcone } from '../../components/Botao';
 import { Campo } from '../../components/Folha';
+import { Pilulas } from '../../components/Pilulas';
+import { formatarNumero } from '../../lib/texto';
 import { Tela } from '../../components/Tela';
 import { cores, fontes, raios, tipografia } from '../../theme';
 import { salvarConfiguracoes, useConfiguracoes } from '../configuracoes/repo';
 import { escolherBackup, exportarBackup, restaurarBackup } from './backup';
+
+const INCREMENTOS = [1, 2, 2.5, 5];
 
 export function PerfilScreen() {
   const config = useConfiguracoes();
@@ -85,6 +89,15 @@ export function PerfilScreen() {
           </View>
           <BotaoIcone icone="plus" rotulo="Aumentar meta" fundo={cores.controle} onPress={() => mudarMeta(1)} />
         </View>
+      </View>
+
+      <View style={styles.card}>
+        <Text style={tipografia.rotulo}>INCREMENTO DO BOTÃO DE CARGA</Text>
+        <Pilulas
+          opcoes={INCREMENTOS.map((kg) => ({ valor: kg, rotulo: `${formatarNumero(kg, 2)} kg` }))}
+          selecionado={config.incrementoCargaKg}
+          aoEscolher={(incrementoCargaKg) => salvarConfiguracoes({ incrementoCargaKg })}
+        />
       </View>
 
       <View style={styles.card}>

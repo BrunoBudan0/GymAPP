@@ -50,6 +50,19 @@ export function duracao(segundos: number) {
   return h > 0 ? `${h}:${doisDigitos(m)}:${resto}` : `${m}:${resto}`;
 }
 
+/** "hoje", "ontem", "há 3 dias" (por dia do calendário, não por 24 h). */
+export function quandoRelativo(ms: number, referencia: Date = new Date()) {
+  const meiaNoite = (d: Date | number) => {
+    const copia = new Date(d);
+    copia.setHours(0, 0, 0, 0);
+    return copia.getTime();
+  };
+  const dias = Math.round((meiaNoite(referencia) - meiaNoite(ms)) / 86_400_000);
+  if (dias <= 0) return 'hoje';
+  if (dias === 1) return 'ontem';
+  return `há ${dias} dias`;
+}
+
 /** Dia local atual, que muda sozinho na virada do dia ou ao voltar para o app. */
 export function useDiaAtual() {
   const [dia, setDia] = useState(diaLocal);

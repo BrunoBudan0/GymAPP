@@ -34,6 +34,11 @@ export function formatarNumero(n: number, casas = 1) {
   return Number(n.toFixed(casas)).toString().replace('.', ',');
 }
 
+/** 4520.5 -> "4.521" (sem depender do Intl do aparelho) */
+export function formatarInteiro(n: number) {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 /** 1500 -> "1,5 L"; 250 -> "250 ml" */
 export function formatarVolume(ml: number) {
   return ml >= 1000 ? `${formatarNumero(ml / 1000, 2)} L` : `${ml} ml`;

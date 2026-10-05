@@ -1,26 +1,96 @@
-import { and, desc, eq, gte, isNull } from 'drizzle-orm';
+import { and, count, desc, eq, gte, isNull, lt, max } from 'drizzle-orm';
 
 import { db } from '../../db/client';
-import { sessoes } from '../../db/schema';
+import { seriesRealizadas, sessoes, treinos } from '../../db/schema';
 import { deslocarDias, diaLocal, inicioDaSemana } from '../../lib/datas';
 import { novoId } from '../../lib/ids';
 import { listarExerciciosDaFicha, listarTreinos, type ExercicioDaFicha, type TreinoResumo } from './repo';
 
-export async function iniciarSessao(treinoId: string) {
-  // Sessões que ficaram abertas (app fechado no meio do treino) são canceladas
-  await db
-    .update(sessoes)
-    .set({ status: 'cancelada' })
-    .where(eq(sessoes.status, 'em_andamento'));
+/** Uma sessão pausada pode ser retomada por até 12 h; depois disso é fechada. */
+export const LIMITE_RETOMADA_MS = 12 * 3600 * 1000;
 
+export type SessaoAberta = {
+  id: string;
+  treinoId: string | null;
+  nomeTreino: string | null;
+  iniciadaEm: number;
+};
+
+/** Treino pausado ou interrompido que ainda pode ser continuado. */
+export async function buscarSessaoAberta(): Promise<SessaoAberta | null> {
+  const [aberta] = await db
+    .select({
+      id: sessoes.id,
+      treinoId: sessoes.treinoId,
+      nomeTreino: treinos.nome,
+      iniciadaEm: sessoes.iniciadaEm,
+    })
+    .from(sessoes)
+    .leftJoin(treinos, eq(treinos.id, sessoes.treinoId))
+    .where(
+      and(
+        eq(sessoes.status, 'em_andamento'),
+        gte(sessoes.iniciadaEm, Date.now() - LIMITE_RETOMADA_MS),
+        isNull(sessoes.excluidoEm),
+      ),
+    )
+    .orderBy(desc(sessoes.iniciadaEm))
+    .limit(1);
+  return aberta ?? null;
+}
+
+/** Abre uma sessão nova, ou retoma a que está aberta para o mesmo treino. */
+export async function iniciarOuRetomarSessao(treinoId: string) {
+  const aberta = await buscarSessaoAberta();
+  if (aberta?.treinoId === treinoId) {
+    await fecharSessoesAbandonadas({ manterId: aberta.id });
+    return { id: aberta.id, iniciadaEm: aberta.iniciadaEm, retomada: true };
+  }
+
+  await fecharSessoesAbandonadas();
   const id = novoId();
   const iniciadaEm = Date.now();
   await db.insert(sessoes).values({ id, treinoId, status: 'em_andamento', iniciadaEm });
-  return { id, iniciadaEm };
+  return { id, iniciadaEm, retomada: false };
 }
 
-export async function finalizarSessao(id: string, status: 'concluida' | 'cancelada') {
-  await db.update(sessoes).set({ status, finalizadaEm: Date.now() }).where(eq(sessoes.id, id));
+/**
+ * Encerra a sessão: com séries registradas ela conta como concluída; sem nenhuma, cancelada.
+ * `finalizadaEm` permite usar a hora da última série em sessões abandonadas.
+ */
+export async function encerrarSessao(id: string, finalizadaEm = Date.now()) {
+  const [{ total }] = await db
+    .select({ total: count(seriesRealizadas.id) })
+    .from(seriesRealizadas)
+    .where(and(eq(seriesRealizadas.sessaoId, id), isNull(seriesRealizadas.excluidoEm)));
+  const status = total > 0 ? ('concluida' as const) : ('cancelada' as const);
+  await db.update(sessoes).set({ status, finalizadaEm }).where(eq(sessoes.id, id));
+  return status;
+}
+
+/**
+ * Fecha sessões que ficaram abertas (app fechado no meio, treino pausado e esquecido).
+ * apenasAntigas: só as que passaram do limite de retomada (usado ao abrir o app).
+ */
+export async function fecharSessoesAbandonadas(opcoes: { manterId?: string; apenasAntigas?: boolean } = {}) {
+  const abertas = await db
+    .select({ id: sessoes.id, iniciadaEm: sessoes.iniciadaEm })
+    .from(sessoes)
+    .where(
+      and(
+        eq(sessoes.status, 'em_andamento'),
+        opcoes.apenasAntigas ? lt(sessoes.iniciadaEm, Date.now() - LIMITE_RETOMADA_MS) : undefined,
+      ),
+    );
+
+  for (const sessao of abertas) {
+    if (sessao.id === opcoes.manterId) continue;
+    const [{ ultima }] = await db
+      .select({ ultima: max(seriesRealizadas.concluidaEm) })
+      .from(seriesRealizadas)
+      .where(and(eq(seriesRealizadas.sessaoId, sessao.id), isNull(seriesRealizadas.excluidoEm)));
+    await encerrarSessao(sessao.id, ultima ?? sessao.iniciadaEm);
+  }
 }
 
 // ---------- Próximo treino ----------

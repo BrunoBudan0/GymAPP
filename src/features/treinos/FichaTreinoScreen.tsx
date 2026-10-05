@@ -1,5 +1,4 @@
 import { Feather } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -10,7 +9,7 @@ import { Tela } from '../../components/Tela';
 import { Vazio } from '../../components/Vazio';
 import { exercicios, treinoExercicios, treinos } from '../../db/schema';
 import { useConsulta } from '../../db/useConsulta';
-import { formatarNumero } from '../../lib/texto';
+import { formatarNumero, normalizar } from '../../lib/texto';
 import type { TreinoParams } from '../../navegacao/tipos';
 import { cores, fontes, raios, tipografia } from '../../theme';
 import { FormExercicio } from './FormExercicio';
@@ -21,18 +20,20 @@ import {
   listarExerciciosDaFicha,
   moverExercicioNaFicha,
   removerExercicioDaFicha,
+  renomearExercicio,
   renomearTreino,
   salvarExercicioNaFicha,
   type DadosExercicio,
   type ExercicioDaFicha,
 } from './repo';
 import { estimarDuracaoMin } from './sessoes';
+import { useIniciarTreino } from './useIniciarTreino';
 
 type Props = StackScreenProps<TreinoParams, 'FichaTreino'>;
 
 export function FichaTreinoScreen({ navigation, route }: Props) {
   const { treinoId } = route.params;
-  const raiz = useNavigation();
+  const iniciarTreino = useIniciarTreino();
   const treino = useConsulta(() => buscarTreino(treinoId), [treinos], [treinoId]);
   const lista = useConsulta(
     () => listarExerciciosDaFicha(treinoId),
@@ -57,9 +58,34 @@ export function FichaTreinoScreen({ navigation, route }: Props) {
     setFormAberto(true);
   }
 
-  async function salvar(dados: DadosExercicio) {
+  async function gravar(dados: DadosExercicio) {
     await salvarExercicioNaFicha(treinoId, dados, alvo?.id);
     setFormAberto(false);
+  }
+
+  function salvar(dados: DadosExercicio) {
+    const novaChave = normalizar(dados.nome);
+    const mudouNome = alvo && novaChave !== normalizar(alvo.nome);
+    // Trocar por um exercício que já existe no catálogo não é renomear: só troca
+    if (!alvo || !mudouNome || catalogo.some((c) => c.chave === novaChave)) {
+      gravar(dados);
+      return;
+    }
+    Alert.alert(
+      'Renomear exercício?',
+      `Em todos os treinos: corrige o nome de "${alvo.nome}" e mantém o histórico.\n\nSó neste treino: vira um exercício novo, com histórico separado.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        { text: 'Só neste treino', onPress: () => gravar(dados) },
+        {
+          text: 'Em todos',
+          onPress: async () => {
+            await renomearExercicio(alvo.exercicioId, dados.nome);
+            await gravar(dados);
+          },
+        },
+      ],
+    );
   }
 
   async function remover() {
@@ -106,7 +132,7 @@ export function FichaTreinoScreen({ navigation, route }: Props) {
             <Botao
               titulo="Iniciar treino"
               icone="play"
-              onPress={() => raiz.navigate('ExecucaoTreino', { treinoId })}
+              onPress={() => iniciarTreino(treinoId)}
             />
           ) : null}
         </>

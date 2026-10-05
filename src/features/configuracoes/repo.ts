@@ -8,6 +8,7 @@ export const PADROES = {
   copoMl: 250,
   garrafaMl: 500,
   metaTreinosSemana: 4,
+  incrementoCargaKg: 2.5,
 };
 
 export type Configuracoes = typeof PADROES;

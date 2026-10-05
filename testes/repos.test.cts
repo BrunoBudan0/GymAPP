@@ -7,6 +7,7 @@ let db: any;
 const cfg = app('src/features/configuracoes/repo.ts');
 const t = app('src/features/treinos/repo.ts');
 const s = app('src/features/treinos/sessoes.ts');
+const series = app('src/features/treinos/series.ts');
 const h = app('src/features/hidratacao/repo.ts');
 const al = app('src/features/alimentacao/repo.ts');
 const bk = app('src/features/perfil/backup.ts');
@@ -78,19 +79,31 @@ test('treinos: mover e renomear', async () => {
   assert.equal((await t.buscarTreino(ids.c)).nome, 'Treino C — pernas');
 });
 
-test('sessões: rodízio, sessão órfã e cancelada', async () => {
+test('sessões: rodízio, retomada e treino sem séries', async () => {
   assert.equal((await s.buscarProximoTreino()).nome, 'Treino A');
-  const s1 = await s.iniciarSessao(ids.a);
-  await s.finalizarSessao(s1.id, 'concluida');
+  const s1 = await s.iniciarOuRetomarSessao(ids.a);
+  const [primeiro] = await t.listarExerciciosDaFicha(ids.a);
+  await series.registrarSerie({
+    sessaoId: s1.id, exercicioId: primeiro.exercicioId, treinoExercicioId: primeiro.id,
+    numeroSerie: 1, cargaKg: 60, repeticoes: 10,
+  });
+  assert.equal(await s.encerrarSessao(s1.id), 'concluida');
   const prox = await s.buscarProximoTreino();
   assert.equal(prox.nome, 'Treino B');
   assert.ok(prox.duracaoEstimadaMin > 0);
 
-  const s2 = await s.iniciarSessao(ids.b); // app fechado no meio
-  const s3 = await s.iniciarSessao(ids.b);
-  const [orfa] = await db.select().from(sessoes).where(eq(sessoes.id, s2.id));
-  assert.equal(orfa.status, 'cancelada');
-  await s.finalizarSessao(s3.id, 'cancelada');
+  const s2 = await s.iniciarOuRetomarSessao(ids.b);
+  assert.equal(s2.retomada, false);
+  const retomada = await s.iniciarOuRetomarSessao(ids.b); // pausou e voltou
+  assert.equal(retomada.id, s2.id);
+  assert.equal(retomada.retomada, true);
+  assert.equal((await s.buscarSessaoAberta()).nomeTreino, 'Treino B');
+
+  const s3 = await s.iniciarOuRetomarSessao(ids.c); // começar outro encerra o pausado
+  const [pausada] = await db.select().from(sessoes).where(eq(sessoes.id, s2.id));
+  assert.equal(pausada.status, 'cancelada', 'sem séries, não conta');
+  assert.equal(await s.encerrarSessao(s3.id), 'cancelada');
+  assert.equal(await s.buscarSessaoAberta(), null);
   assert.equal((await s.buscarProximoTreino()).nome, 'Treino B', 'cancelada não avança o rodízio');
 });
 

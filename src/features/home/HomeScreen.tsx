@@ -27,14 +27,17 @@ import { cores, fontes, raios, tipografia } from '../../theme';
 import { listarRefeicoes } from '../alimentacao/repo';
 import { useConfiguracoes } from '../configuracoes/repo';
 import { registrarAgua, totaisAguaPorDia } from '../hidratacao/repo';
-import { buscarProximoTreino, buscarResumoSemana } from '../treinos/sessoes';
+import { buscarProximoTreino, buscarResumoSemana, buscarSessaoAberta } from '../treinos/sessoes';
+import { useIniciarTreino } from '../treinos/useIniciarTreino';
 
 export function HomeScreen() {
   const navigation = useNavigation();
+  const iniciarTreino = useIniciarTreino();
   const dia = useDiaAtual();
   const config = useConfiguracoes();
 
   const proximo = useConsulta(buscarProximoTreino, [treinos, treinoExercicios, sessoes]);
+  const emAndamento = useConsulta(buscarSessaoAberta, [sessoes, treinos]);
   const semana = useConsulta(
     () => buscarResumoSemana(config.metaTreinosSemana),
     [sessoes],
@@ -58,8 +61,24 @@ export function HomeScreen() {
         </Text>
       </View>
 
+      {/* Treino pausado tem prioridade sobre o próximo do rodízio */}
+      {emAndamento?.treinoId ? (
+        <View style={[styles.card, styles.cardAndamento]}>
+          <Text style={[tipografia.rotulo, { color: cores.treino }]}>TREINO EM ANDAMENTO</Text>
+          <View style={styles.grupo}>
+            <Text style={[tipografia.tituloCard, styles.tituloGrande]}>{emAndamento.nomeTreino}</Text>
+            <Text style={tipografia.secundario}>Começou às {hora(emAndamento.iniciadaEm)}</Text>
+          </View>
+          <Botao
+            titulo="Continuar treino"
+            icone="play"
+            onPress={() => navigation.navigate('ExecucaoTreino', { treinoId: emAndamento.treinoId! })}
+          />
+        </View>
+      ) : null}
+
       {/* Próximo treino */}
-      <View style={styles.card}>
+      <View style={[styles.card, emAndamento?.treinoId ? styles.oculto : null]}>
         <Text style={[tipografia.rotulo, { color: cores.treino }]}>PRÓXIMO TREINO</Text>
         {proximo === undefined ? null : proximo === null ? (
           <>
@@ -92,7 +111,7 @@ export function HomeScreen() {
               <Botao
                 titulo="Iniciar treino"
                 icone="play"
-                onPress={() => navigation.navigate('ExecucaoTreino', { treinoId: proximo.id })}
+                onPress={() => iniciarTreino(proximo.id)}
               />
             )}
           </>
@@ -219,6 +238,8 @@ const styles = StyleSheet.create({
     padding: 18,
     gap: 12,
   },
+  cardAndamento: { borderWidth: 1.5, borderColor: cores.treino },
+  oculto: { display: 'none' },
   grupo: { gap: 4 },
   tituloGrande: { fontSize: 34, lineHeight: 36 },
   linha: { flexDirection: 'row', gap: 14 },

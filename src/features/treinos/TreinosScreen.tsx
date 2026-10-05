@@ -1,4 +1,3 @@
-import { useNavigation } from '@react-navigation/native';
 import type { StackScreenProps } from '@react-navigation/stack';
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,11 +12,12 @@ import type { TreinoParams } from '../../navegacao/tipos';
 import { cores, raios, tipografia } from '../../theme';
 import { criarTreino, listarTreinos, moverTreino, type TreinoResumo } from './repo';
 import { buscarProximoTreino } from './sessoes';
+import { useIniciarTreino } from './useIniciarTreino';
 
 type Props = StackScreenProps<TreinoParams, 'ListaTreinos'>;
 
 export function TreinosScreen({ navigation }: Props) {
-  const raiz = useNavigation();
+  const iniciarTreino = useIniciarTreino();
   const lista = useConsulta(listarTreinos, [treinos, treinoExercicios]);
   const proximo = useConsulta(buscarProximoTreino, [treinos, treinoExercicios, sessoes]);
   const [organizando, setOrganizando] = useState(false);
@@ -41,7 +41,7 @@ export function TreinosScreen({ navigation }: Props) {
       navigation.navigate('FichaTreino', { treinoId: treino.id });
       return;
     }
-    raiz.navigate('ExecucaoTreino', { treinoId: treino.id });
+    iniciarTreino(treino.id);
   }
 
   return (

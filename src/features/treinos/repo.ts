@@ -154,6 +154,14 @@ export function listarCatalogo() {
     .orderBy(asc(exercicios.nomeNormalizado));
 }
 
+/** Corrige o nome no catálogo: vale para todos os treinos e mantém o histórico. */
+export async function renomearExercicio(exercicioId: string, nome: string) {
+  await db
+    .update(exercicios)
+    .set({ nome: nome.trim().replace(/\s+/g, ' '), nomeNormalizado: normalizar(nome) })
+    .where(eq(exercicios.id, exercicioId));
+}
+
 async function obterOuCriarExercicio(nome: string) {
   const chave = normalizar(nome);
   const [existente] = await db
