@@ -14,7 +14,10 @@ const PROJETO = path.resolve(__dirname, '..');
 /** Estado compartilhado dos módulos simulados, para os testes inspecionarem. */
 const simulado = {
   arquivoBackup: '',
-  notificacoes: [] as unknown[],
+  /** Notificações agendadas no expo-notifications simulado */
+  agendadas: [] as { identifier: string; content: any; trigger: any }[],
+  dispensadas: [] as string[],
+  navegacoes: [] as unknown[],
 };
 
 const mocks: Record<string, unknown> = {
@@ -54,6 +57,32 @@ const mocks: Record<string, unknown> = {
     Platform: { OS: 'android' },
   },
   'expo-sharing': { shareAsync: async () => {} },
+  // No teste o app "está no Expo Go": widgets e atalhos ficam desligados
+  expo: { isRunningInExpoGo: () => true },
+  '@react-navigation/native': {
+    createNavigationContainerRef: () => ({
+      isReady: () => true,
+      navigate: (...args: unknown[]) => simulado.navegacoes.push(args),
+    }),
+  },
+  'expo-notifications': {
+    DEFAULT_ACTION_IDENTIFIER: 'expo.modules.notifications.actions.DEFAULT',
+    SchedulableTriggerInputTypes: { DATE: 'date', TIME_INTERVAL: 'timeInterval' },
+    AndroidImportance: { DEFAULT: 3, HIGH: 4 },
+    AndroidNotificationVisibility: { PUBLIC: 1 },
+    getAllScheduledNotificationsAsync: async () => [...simulado.agendadas],
+    cancelScheduledNotificationAsync: async (id: string) => {
+      simulado.agendadas = simulado.agendadas.filter((n) => n.identifier !== id);
+    },
+    scheduleNotificationAsync: async (pedido: { identifier: string; content: any; trigger: any }) => {
+      simulado.agendadas.push(pedido);
+      return pedido.identifier;
+    },
+    setNotificationCategoryAsync: async () => ({}),
+    dismissNotificationAsync: async (id: string) => {
+      simulado.dispensadas.push(id);
+    },
+  },
   'expo-file-system': {
     Paths: { cache: 'cache' },
     File: class {

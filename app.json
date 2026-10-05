@@ -41,6 +41,59 @@
           "icon": "./assets/notificacao.png",
           "color": "#C6F432"
         }
+      ],
+      [
+        "react-native-android-widget",
+        {
+          "fonts": [
+            "./node_modules/@expo-google-fonts/barlow/400Regular/Barlow_400Regular.ttf",
+            "./node_modules/@expo-google-fonts/barlow/600SemiBold/Barlow_600SemiBold.ttf",
+            "./node_modules/@expo-google-fonts/barlow-condensed/700Bold/BarlowCondensed_700Bold.ttf"
+          ],
+          "widgets": [
+            {
+              "name": "Agua",
+              "label": "Água",
+              "description": "Progresso de água do dia e registro rápido",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            },
+            {
+              "name": "Treino",
+              "label": "Próximo treino",
+              "description": "Próximo treino do rodízio e a semana",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "resizeMode": "horizontal|vertical",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
+      [
+        "expo-quick-actions",
+        {
+          "androidIcons": {
+            "atalho_agua": {
+              "foregroundImage": "./assets/atalhos/atalho-agua.png",
+              "backgroundColor": "#161618"
+            },
+            "atalho_treino": {
+              "foregroundImage": "./assets/atalhos/atalho-treino.png",
+              "backgroundColor": "#161618"
+            },
+            "atalho_historico": {
+              "foregroundImage": "./assets/atalhos/atalho-historico.png",
+              "backgroundColor": "#161618"
+            }
+          }
+        }
       ]
     ],
     "extra": {
@@ -48,6 +101,7 @@
         "projectId": "fc7c4ba1-5231-44fa-a1fc-edf43f8a9103"
       }
     },
-    "owner": "brunobudano"
+    "owner": "brunobudano",
+    "scheme": "gymapp"
   }
 }

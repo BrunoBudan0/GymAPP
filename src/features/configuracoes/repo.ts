@@ -9,6 +9,10 @@ export const PADROES = {
   garrafaMl: 500,
   metaTreinosSemana: 4,
   incrementoCargaKg: 2.5,
+  lembreteAguaAtivo: false,
+  lembreteAguaInicio: 8, // hora do primeiro lembrete
+  lembreteAguaFim: 22, // nenhum lembrete depois desta hora
+  lembreteAguaIntervaloH: 2,
 };
 
 export type Configuracoes = typeof PADROES;

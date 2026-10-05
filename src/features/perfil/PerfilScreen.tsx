@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Botao, BotaoIcone } from '../../components/Botao';
 import { Campo } from '../../components/Folha';
 import { Pilulas } from '../../components/Pilulas';
-import { formatarNumero } from '../../lib/texto';
 import { Tela } from '../../components/Tela';
+import { fixarWidget } from '../../integracoes/widgets';
+import { garantirPermissao } from '../../lib/notificacoes';
+import { temRecursosNativos } from '../../lib/plataforma';
+import { formatarNumero } from '../../lib/texto';
 import { cores, fontes, raios, tipografia } from '../../theme';
 import { salvarConfiguracoes, useConfiguracoes } from '../configuracoes/repo';
 import { escolherBackup, exportarBackup, restaurarBackup } from './backup';
@@ -22,6 +25,27 @@ export function PerfilScreen() {
   const meta = config.metaTreinosSemana;
   const mudarMeta = (delta: number) =>
     salvarConfiguracoes({ metaTreinosSemana: Math.min(7, Math.max(1, meta + delta)) });
+
+  async function alternarLembretes(ligar: boolean) {
+    if (ligar && !(await garantirPermissao())) {
+      Alert.alert(
+        'Notificações bloqueadas',
+        'Permita as notificações do GymApp nas configurações do Android para receber os lembretes.',
+      );
+      return;
+    }
+    await salvarConfiguracoes({ lembreteAguaAtivo: ligar });
+  }
+
+  async function fixar(nome: 'Agua' | 'Treino') {
+    const pediu = await fixarWidget(nome).catch(() => false);
+    if (!pediu) {
+      Alert.alert(
+        'Adicione pela tela inicial',
+        'Segure num espaço vazio da tela inicial, toque em Widgets e procure por GymApp.',
+      );
+    }
+  }
 
   async function exportar() {
     setOcupado(true);
@@ -101,6 +125,63 @@ export function PerfilScreen() {
       </View>
 
       <View style={styles.card}>
+        <View style={styles.linhaEntre}>
+          <Text style={tipografia.rotulo}>LEMBRETES DE ÁGUA</Text>
+          <Switch
+            accessibilityLabel="Lembretes de água"
+            value={config.lembreteAguaAtivo}
+            onValueChange={alternarLembretes}
+            trackColor={{ false: cores.elevada, true: cores.aguaAbaixoDaMeta }}
+            thumbColor={config.lembreteAguaAtivo ? cores.agua : cores.textoSecundario}
+          />
+        </View>
+        {config.lembreteAguaAtivo ? (
+          <>
+            <View style={styles.linhaEntre}>
+              <Hora
+                rotulo="Das"
+                valor={config.lembreteAguaInicio}
+                aoMudar={(h) => salvarConfiguracoes({ lembreteAguaInicio: Math.min(h, config.lembreteAguaFim) })}
+              />
+              <Hora
+                rotulo="às"
+                valor={config.lembreteAguaFim}
+                aoMudar={(h) => salvarConfiguracoes({ lembreteAguaFim: Math.max(h, config.lembreteAguaInicio) })}
+              />
+            </View>
+            <Pilulas
+              opcoes={[1, 2, 3].map((h) => ({ valor: h, rotulo: `A cada ${h} h` }))}
+              selecionado={config.lembreteAguaIntervaloH}
+              aoEscolher={(lembreteAguaIntervaloH) => salvarConfiguracoes({ lembreteAguaIntervaloH })}
+              cor={cores.agua}
+            />
+            <Text style={tipografia.secundario}>
+              A notificação tem um botão "+ {config.copoMl} ml". Batendo a meta, os lembretes do dia param.
+            </Text>
+          </>
+        ) : null}
+      </View>
+
+      <View style={styles.card}>
+        <Text style={tipografia.rotulo}>WIDGETS</Text>
+        {temRecursosNativos ? (
+          <>
+            <Text style={tipografia.secundario}>
+              Coloque na tela inicial: água com registro rápido e o próximo treino. Segurar o ícone do
+              app também mostra atalhos.
+            </Text>
+            <Botao titulo="Widget de água" icone="droplet" variante="secundario" onPress={() => fixar('Agua')} />
+            <Botao titulo="Widget de treino" icone="activity" variante="secundario" onPress={() => fixar('Treino')} />
+          </>
+        ) : (
+          <Text style={tipografia.secundario}>
+            Widgets e atalhos do ícone só existem no app instalado (APK). No Expo Go eles ficam
+            desligados.
+          </Text>
+        )}
+      </View>
+
+      <View style={styles.card}>
         <Text style={tipografia.rotulo}>BACKUP</Text>
         <Text style={tipografia.secundario}>
           Seus dados ficam só neste aparelho. Exporte um backup de vez em quando e guarde no Drive
@@ -119,8 +200,34 @@ export function PerfilScreen() {
   );
 }
 
+function Hora({ rotulo, valor, aoMudar }: { rotulo: string; valor: number; aoMudar: (h: number) => void }) {
+  return (
+    <View style={styles.hora}>
+      <Text style={tipografia.secundario}>{rotulo}</Text>
+      <BotaoIcone
+        icone="minus"
+        rotulo={`${rotulo}: uma hora antes`}
+        fundo={cores.controle}
+        tamanho={40}
+        onPress={() => aoMudar(Math.max(0, valor - 1))}
+      />
+      <Text style={styles.valorHora}>{valor}h</Text>
+      <BotaoIcone
+        icone="plus"
+        rotulo={`${rotulo}: uma hora depois`}
+        fundo={cores.controle}
+        tamanho={40}
+        onPress={() => aoMudar(Math.min(23, valor + 1))}
+      />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   card: { backgroundColor: cores.superficie, borderRadius: raios.card, padding: 18, gap: 12 },
+  linhaEntre: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  hora: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  valorHora: { minWidth: 36, textAlign: 'center', fontFamily: fontes.numero, fontSize: 24, color: cores.texto },
   meta: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   valorMeta: { alignItems: 'center' },
   numero: { fontFamily: fontes.numero, fontSize: 44, lineHeight: 46, color: cores.texto },

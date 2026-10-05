@@ -10,19 +10,19 @@ import {
   BarlowCondensed_700Bold,
 } from '@expo-google-fonts/barlow-condensed';
 import { DarkTheme, NavigationContainer } from '@react-navigation/native';
-import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { db } from './src/db/client';
-import migrations from './src/db/migrations/migrations';
+import { garantirBancoPronto } from './src/db/preparar';
 import { fecharSessoesAbandonadas } from './src/features/treinos/sessoes';
+import { useIntegracoes } from './src/integracoes/useIntegracoes';
 import { configurarNotificacoes } from './src/lib/notificacoes';
 import { Navegacao } from './src/navegacao/Navegacao';
+import { aoFicarPronto, linking, navegacaoRef } from './src/navegacao/ref';
 import { cores } from './src/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -47,8 +47,14 @@ export default function App() {
     BarlowCondensed_600SemiBold,
     BarlowCondensed_700Bold,
   });
-  // Cria/atualiza as tabelas antes de qualquer tela abrir
-  const { success: bancoPronto, error: erroBanco } = useMigrations(db, migrations);
+  // Cria/atualiza as tabelas antes de qualquer tela abrir (o mesmo usado pelos widgets)
+  const [bancoPronto, setBancoPronto] = useState(false);
+  const [erroBanco, setErroBanco] = useState<Error | null>(null);
+  useEffect(() => {
+    garantirBancoPronto()
+      .then(() => setBancoPronto(true))
+      .catch((erro: Error) => setErroBanco(erro));
+  }, []);
 
   const pronto = (fontesCarregadas || !!erroFontes) && bancoPronto;
 
@@ -63,6 +69,9 @@ export default function App() {
     fecharSessoesAbandonadas({ apenasAntigas: true }).catch((e) => console.warn(e));
   }, [bancoPronto]);
 
+  // Widgets, atalhos do ícone e lembretes acompanham o banco
+  useIntegracoes(bancoPronto);
+
   if (erroBanco) {
     return (
       <View style={styles.erro}>
@@ -75,7 +84,12 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer theme={temaNavegacao}>
+      <NavigationContainer
+        ref={navegacaoRef}
+        theme={temaNavegacao}
+        linking={linking}
+        onReady={aoFicarPronto}
+      >
         <StatusBar style="light" />
         <Navegacao />
       </NavigationContainer>

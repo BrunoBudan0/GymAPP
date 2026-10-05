@@ -9,7 +9,7 @@ export type TreinoParams = {
 };
 
 export type AbasParams = {
-  Treino: NavigatorScreenParams<TreinoParams> | undefined;
+  Treino: NavigatorScreenParams<TreinoParams>;
   Hidratacao: undefined;
   Home: undefined;
   // novaRefeicao: carimbo de tempo que pede para abrir o formulário de nova refeição

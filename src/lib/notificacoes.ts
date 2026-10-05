@@ -13,6 +13,7 @@ const seguro = async <T,>(acao: () => Promise<T>) => {
 
 export const CANAIS = {
   descanso: 'descanso',
+  lembretes: 'lembretes',
 };
 const ID_FIM_DESCANSO = 'fim-do-descanso';
 
@@ -36,6 +37,13 @@ export async function configurarNotificacoes() {
       vibrationPattern: [0, 400, 200, 400],
       enableVibrate: true,
       lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+    }),
+  );
+  await seguro(() =>
+    Notifications.setNotificationChannelAsync(CANAIS.lembretes, {
+      name: 'Lembretes de água',
+      description: 'Lembretes ao longo do dia, com botão para registrar um copo',
+      importance: Notifications.AndroidImportance.DEFAULT,
     }),
   );
 }
