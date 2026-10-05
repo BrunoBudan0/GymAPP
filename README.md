@@ -1,106 +1,64 @@
-# 💪 GymApp - Seu Treino em Movimento
+# 💪 GymApp
 
-## 📖 Visão Geral e Requisitos
+Aplicativo pessoal para gerir treinos, hidratação e alimentação — feito em **React Native + Expo**, com todos os dados guardados no próprio celular.
 
-O **GymApp** é um aplicativo desenvolvido em **React Native com Expo**, criado para facilitar o acompanhamento de treinos, hidratação e alimentação de forma integrada e acessível.  
-A proposta é reunir em um só lugar as principais funcionalidades de um app fitness, com **design moderno**, **navegação intuitiva** e **armazenamento local inteligente**.
+O foco atual são os **treinos**; a ideia de longo prazo é virar uma plataforma para a rotina toda.
 
-### 🎯 Objetivo
-Fornecer uma ferramenta simples e eficiente para que o usuário gerencie sua rotina de treinos, controle o consumo de água e mantenha hábitos saudáveis — tudo na palma da mão.
+## Funcionalidades
 
-### 🧩 Requisitos Atendidos
-- Interface moderna e adaptada para dispositivos móveis.  
-- Armazenamento de dados com **Firebase**(usuário) e **AsyncStorage**(Funcionalidades da Home).  
-- Sistema de treinos completo com séries, repetições e tempos de descanso.  
-- Controle de hidratação com meta diária.  
-- Registro de alimentação diária.  
+- **Treinos**: fichas (Treino A, B, C…) com exercícios, séries, repetições, carga alvo e descansos; rodízio automático do próximo treino.
+- **Execução**: modo foco em fundo preto, timer de descanso e registro de cada sessão.
+- **Hidratação**: meta diária, registro rápido por copo/garrafa, histórico dos últimos 7 dias.
+- **Alimentação**: registro simples das refeições do dia.
+- **Home**: painel do dia com próximo treino, água, semana e sequência de semanas na meta.
+- **Backup**: exportar e restaurar todos os dados em JSON.
 
----
+## Tecnologias
 
-## 💻 Tecnologias Utilizadas
+| Área | Ferramenta |
+|---|---|
+| App | Expo SDK 57, React Native, TypeScript |
+| Navegação | React Navigation (abas + pilhas) |
+| Banco local | `expo-sqlite` + [Drizzle ORM](https://orm.drizzle.team) com migrações |
+| Build | EAS Build (APK) |
+| Testes | `node:test` + `node:sqlite` (repositórios contra SQLite real) |
 
-| Categoria | Ferramentas / Bibliotecas |
-|------------|---------------------------|
-| **Ambiente** | [Expo Snack](https://snack.expo.dev) |
-| **Framework** | React Native |
-| **Linguagem** | JavaScript |
-| **Banco de Dados** | Firebase |
-| **Armazenamento Local** | AsyncStorage |
-| **Bibliotecas** | React Navigation, React Hooks (useState, useEffect) |
-| **Interface** | StyleSheet, TouchableOpacity, Modal, FlatList, AnimatedCircularProgress |
+## Estrutura
 
----
+```
+App.tsx                 carrega fontes e migrações, monta a navegação
+src/
+  db/                   schema, cliente, migrações e o hook useConsulta
+  features/<módulo>/    telas e repositório de cada módulo
+  components/           Tela, Botao, Anel, Folha (formulários), Vazio
+  navegacao/            abas, pilhas e tipos de rota
+  lib/                  datas, textos/números, IDs
+  theme.ts              cores, fontes e tipografia
+testes/                 testes de integração dos repositórios
+```
 
-## ⚙️ Funcionalidades
+## Desenvolvimento
 
-### 🏋️ Treinos
-- Criação e edição de exercícios personalizados.  
-- Organização de treinos com séries, repetições e tempo de descanso.  
-- Cronômetro de descanso com vibração e feedback visual.  
-- Tela de **Execução e Progresso** do treino com design focado no usuário.  
+```bash
+npm install
+npx expo start          # abre no Expo Go
+npm test                # testes dos repositórios
+npm run typecheck       # checagem de tipos
+```
 
-### 💧 Hidratação
-- Controle de ingestão de água diária.  
-- Interface temática em tons de azul, remetendo à fluidez e bem-estar.  
-- Indicador de progresso e meta personalizada.  
+Mudou o `src/db/schema.ts`? Gere a migração e reinicie limpando o cache:
 
-### 🍎 Alimentação
-- Registro simples das refeições.  
-- Design limpo e intuitivo, focado na praticidade.  
+```bash
+npm run db:generate
+npx expo start -c
+```
 
-### 👤 Perfil
-- Visualização dos dados do usuário.  
-- Interface integrada e coerente com o estilo do app.  
+APK para instalar no celular:
 
----
-
-## 🎥 Demonstração
-
-[![Assista à demonstração do GymApp](https://img.youtube.com/vi/kWyLGr0sJjI/0.jpg)](https://www.youtube.com/watch?v=kWyLGr0sJjI)
-
-
-Você pode acessar o app diretamente pelo Expo Snack:  
-👉 [**Abrir GymApp no Expo Snack**](https://snack.expo.dev/@brunobudano/gym-app)
-
-📱 Para testar:
-1. Acesse o link acima.    
-2. Escolha entre:
-   - **Web:** O app abrirá em uma nova aba.  
-   - **My Device (Recomendado):** Baixe o app **Expo Go** no celular e escaneie o **QR Code** exibido.  
-
-> 💡 Algumas funcionalidades, como vibração, timers de treino e alerts, funcionam melhor no dispositivo físico.
-
----
-
-## 🧠 Aprendizados e Próximos Passos
-
-Durante o desenvolvimento do **GymApp**, foi possível aprender e aplicar:
-- Estruturação modular e responsiva no **React Native**.  
-- Manipulação e persistência de dados com **AsyncStorage**.  
-- Criação de interfaces consistentes entre diferentes telas.  
-- Organização de fluxos de navegação e lógica de estado.  
-
-### 🔮 Próximos Passos 
-- Implementar gráficos de progresso e histórico de treinos.  
-- Sistema de notificações para lembretes de hidratação e treino.  
-- Suporte a tema escuro e personalização do layout.  
-
----
-
-## 🖼️ Telas do App
-
-| Tela | Preview |
-|------|----------|
-| 🏠 **Home** | <img src="./fotosApp/home.png" width="250"/> |
-| 🏋️ **Treinos** | <img src="./fotosApp/treino.png" width="250"/> |
-| 💧 **Hidratação** | <img src="./fotosApp/hidratacao.png" width="250"/> |
-| 🍎 **Alimentação** | <img src="./fotosApp/alimentacao.png" width="250"/> |
-| 👤 **Perfil** | <img src="./fotosApp/perfil.png" width="250"/> |
-
----
+```bash
+eas build -p android --profile preview
+```
 
 ## Desenvolvido por
 
-**Bruno Budano Mello**  
-📍 Projeto acadêmico desenvolvido no ambiente **Expo Snack**.  
-💡 *“Treinar o corpo é fortalecer a mente.”*
+**Bruno Budano Mello** — começou como projeto acadêmico no Expo Snack e hoje é meu app de treinos do dia a dia.
