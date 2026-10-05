@@ -1,0 +1,81 @@
+import 'react-native-gesture-handler';
+
+import {
+  Barlow_400Regular,
+  Barlow_500Medium,
+  Barlow_600SemiBold,
+} from '@expo-google-fonts/barlow';
+import {
+  BarlowCondensed_600SemiBold,
+  BarlowCondensed_700Bold,
+} from '@expo-google-fonts/barlow-condensed';
+import { DarkTheme, NavigationContainer } from '@react-navigation/native';
+import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
+import { useFonts } from 'expo-font';
+import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+import { db } from './src/db/client';
+import migrations from './src/db/migrations/migrations';
+import { Navegacao } from './src/navegacao/Navegacao';
+import { cores } from './src/theme';
+
+SplashScreen.preventAutoHideAsync();
+
+const temaNavegacao = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    primary: cores.treino,
+    background: cores.fundo,
+    card: cores.fundo,
+    text: cores.texto,
+    border: cores.divisor,
+  },
+};
+
+export default function App() {
+  const [fontesCarregadas, erroFontes] = useFonts({
+    Barlow_400Regular,
+    Barlow_500Medium,
+    Barlow_600SemiBold,
+    BarlowCondensed_600SemiBold,
+    BarlowCondensed_700Bold,
+  });
+  // Cria/atualiza as tabelas antes de qualquer tela abrir
+  const { success: bancoPronto, error: erroBanco } = useMigrations(db, migrations);
+
+  const pronto = (fontesCarregadas || !!erroFontes) && bancoPronto;
+
+  useEffect(() => {
+    if (pronto || erroBanco) SplashScreen.hideAsync();
+  }, [pronto, erroBanco]);
+
+  if (erroBanco) {
+    return (
+      <View style={styles.erro}>
+        <Text style={styles.tituloErro}>Não foi possível preparar o banco de dados</Text>
+        <Text style={styles.textoErro}>{erroBanco.message}</Text>
+      </View>
+    );
+  }
+  if (!pronto) return null;
+
+  return (
+    <SafeAreaProvider>
+      <NavigationContainer theme={temaNavegacao}>
+        <StatusBar style="light" />
+        <Navegacao />
+      </NavigationContainer>
+    </SafeAreaProvider>
+  );
+}
+
+const styles = StyleSheet.create({
+  erro: { flex: 1, backgroundColor: cores.fundo, padding: 24, justifyContent: 'center', gap: 12 },
+  tituloErro: { color: cores.texto, fontSize: 20, fontWeight: 'bold' },
+  textoErro: { color: cores.textoSecundario, fontSize: 15 },
+});
